@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cuyahoga County Parcel Lookup</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #1a1a1a;
+            color: #e8e8e8;
+            min-height: 100vh;
+            padding: 2rem;
+        }
+
+        .container {
+            max-width: 550px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            font-size: 1.4rem;
+            margin-bottom: 0.25rem;
+            color: #4ade80;
+        }
+
+        .subtitle {
+            color: #888;
+            font-size: 0.85rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            background: #252525;
+            border: 1px solid #3a3a3a;
+            border-radius: 6px;
+            padding: 0.75rem 1rem;
+            font-family: 'SF Mono', Monaco, 'Courier New', monospace;
+            font-size: 1rem;
+            color: #e8e8e8;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: #4ade80;
+        }
+
+        input::placeholder {
+            color: #666;
+        }
+
+        button {
+            background: #4ade80;
+            color: #1a1a1a;
+            border: none;
+            border-radius: 6px;
+            padding: 0.75rem 1.25rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        button:hover {
+            background: #22c55e;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: wait;
+        }
+
+        .result {
+            background: #252525;
+            border: 1px solid #3a3a3a;
+            border-radius: 8px;
+            padding: 1.25rem;
+            margin-top: 1rem;
+            display: none;
+        }
+
+        .result.show {
+            display: block;
+        }
+
+        .result.error {
+            border-color: #ef4444;
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid #3a3a3a;
+        }
+
+        .result-header h2 {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .copy-btn {
+            background: transparent;
+            border: 1px solid #3a3a3a;
+            color: #e8e8e8;
+            padding: 0.35rem 0.7rem;
+            font-size: 0.75rem;
+            border-radius: 4px;
+        }
+
+        .copy-btn:hover {
+            background: #3a3a3a;
+        }
+
+        .copy-btn.copied {
+            background: #4ade80;
+            color: #1a1a1a;
+            border-color: #4ade80;
+        }
+
+        .data-row {
+            display: flex;
+            padding: 0.4rem 0;
+        }
+
+        .data-label {
+            width: 80px;
+            color: #888;
+            font-size: 0.8rem;
+            flex-shrink: 0;
+        }
+
+        .data-value {
+            font-family: 'SF Mono', Monaco, 'Courier New', monospace;
+            font-size: 0.9rem;
+            word-break: break-word;
+        }
+
+        .copyable {
+            background: #1a1a1a;
+            border: 1px solid #3a3a3a;
+            border-radius: 4px;
+            padding: 0.75rem;
+            margin-top: 1rem;
+            font-family: 'SF Mono', Monaco, 'Courier New', monospace;
+            font-size: 0.8rem;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            user-select: all;
+            cursor: text;
+        }
+
+        .error-text {
+            color: #ef4444;
+        }
+
+        .loading {
+            color: #888;
+            font-size: 0.9rem;
+            margin-top: 1rem;
+            display: none;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .myplace-link {
+            display: inline-block;
+            margin-top: 1rem;
+            color: #4ade80;
+            font-size: 0.85rem;
+            text-decoration: none;
+        }
+
+        .myplace-link:hover {
+            text-decoration: underline;
+        }
+
+        .footer {
+            margin-top: 2rem;
+            padding-top: 1rem;
+            border-top: 1px solid #333;
+            font-size: 0.75rem;
+            color: #666;
+        }
+
+        .footer a {
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Cuyahoga Parcel Lookup</h1>
+        <p class="subtitle">Enter parcel number → get copyable data</p>
+
+        <div class="input-row">
+            <input type="text" id="parcelInput" placeholder="e.g. 12345678 or 123-45-678">
+            <button id="searchBtn" onclick="searchParcel()">Search</button>
+        </div>
+
+        <p class="loading" id="loading">Searching...</p>
+
+        <div class="result" id="result">
+            <div class="result-header">
+                <h2>Result</h2>
+                <button class="copy-btn" id="copyBtn" onclick="copyOutput()">Copy</button>
+            </div>
+            <div id="resultContent"></div>
+            <div class="copyable" id="copyable"></div>
+            <a class="myplace-link" id="myplaceLink" href="#" target="_blank">View full details on MyPlace →</a>
+        </div>
+
+        <div class="footer">
+            Data from <a href="https://myplace.cuyahogacounty.gov" target="_blank">Cuyahoga County Fiscal Office</a>
+        </div>
+    </div>
+
+    <script>
+        // ArcGIS REST API endpoint
+        const API_BASE = 'https://gis.cuyahogacounty.us/server/rest/services/MyPLACE/Parcels_WMA_GJOIN_WGS84/MapServer/0/query';
+        
+        // Public CORS proxies (fallback chain)
+        const PROXIES = [
+            'https://corsproxy.io/?',
+            'https://api.allorigins.win/raw?url='
+        ];
+
+        let currentProxy = 0;
+
+        document.getElementById('parcelInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') searchParcel();
+        });
+
+        async function searchParcel() {
+            const input = document.getElementById('parcelInput').value.trim();
+            const parcel = input.replace(/[-\s]/g, '');
+            
+            if (!parcel) {
+                showError('Please enter a parcel number');
+                return;
+            }
+
+            if (!/^\d+$/.test(parcel)) {
+                showError('Parcel number should contain only digits');
+                return;
+            }
+
+            const resultDiv = document.getElementById('result');
+            const loading = document.getElementById('loading');
+            const searchBtn = document.getElementById('searchBtn');
+
+            resultDiv.classList.remove('show', 'error');
+            loading.classList.add('show');
+            searchBtn.disabled = true;
+
+            // Build the query URL
+            const params = new URLSearchParams({
+                where: `parcelpin='${parcel}'`,
+                outFields: 'parcelpin,par_addr_all,deeded_owner,total_acreage',
+                returnGeometry: 'false',
+                f: 'json'
+            });
+
+            const apiUrl = `${API_BASE}?${params}`;
+
+            // Try each proxy until one works
+            let data = null;
+            let lastError = null;
+
+            for (let i = 0; i < PROXIES.length; i++) {
+                try {
+                    const proxyUrl = PROXIES[i] + encodeURIComponent(apiUrl);
+                    const response = await fetch(proxyUrl);
+                    
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+                    
+                    data = await response.json();
+                    break;
+                } catch (err) {
+                    lastError = err;
+                    continue;
+                }
+            }
+
+            loading.classList.remove('show');
+            searchBtn.disabled = false;
+
+            if (!data) {
+                showError(`Could not connect to county database. Try the MyPlace link below.`);
+                showMyPlaceLink(parcel);
+                return;
+            }
+
+            if (data.error) {
+                showError(data.error.message || 'API error');
+                showMyPlaceLink(parcel);
+                return;
+            }
+
+            if (!data.features || data.features.length === 0) {
+                showError(`No parcel found: ${parcel}`);
+                showMyPlaceLink(parcel);
+                return;
+            }
+
+            displayResult(data.features[0].attributes, parcel);
+        }
+
+        function displayResult(attrs, parcelInput) {
+            const resultDiv = document.getElementById('result');
+            const content = document.getElementById('resultContent');
+            const copyable = document.getElementById('copyable');
+            const myplaceLink = document.getElementById('myplaceLink');
+
+            const parcel = attrs.parcelpin || 'N/A';
+            const address = attrs.par_addr_all || 'N/A';
+            const owner = attrs.deeded_owner || 'N/A';
+            const acres = attrs.total_acreage != null ? attrs.total_acreage.toFixed(4) : 'N/A';
+
+            content.innerHTML = `
+                <div class="data-row">
+                    <span class="data-label">Parcel</span>
+                    <span class="data-value">${parcel}</span>
+                </div>
+                <div class="data-row">
+                    <span class="data-label">Address</span>
+                    <span class="data-value">${address}</span>
+                </div>
+                <div class="data-row">
+                    <span class="data-label">Owner</span>
+                    <span class="data-value">${owner}</span>
+                </div>
+                <div class="data-row">
+                    <span class="data-label">Acres</span>
+                    <span class="data-value">${acres}</span>
+                </div>
+            `;
+
+            // Tab-separated for spreadsheet paste
+            copyable.textContent = `${parcel}\t${address}\t${owner}\t${acres}`;
+
+            // MyPlace link
+            const encoded = btoa(parcel);
+            myplaceLink.href = `https://myplace.cuyahogacounty.gov/${encoded}?city=OTk=&searchBy=UGFyY2Vs`;
+            myplaceLink.style.display = 'inline-block';
+
+            resultDiv.classList.remove('error');
+            resultDiv.classList.add('show');
+        }
+
+        function showError(message) {
+            const resultDiv = document.getElementById('result');
+            const content = document.getElementById('resultContent');
+            const copyable = document.getElementById('copyable');
+            const myplaceLink = document.getElementById('myplaceLink');
+
+            content.innerHTML = `<p class="error-text">${message}</p>`;
+            copyable.textContent = '';
+            myplaceLink.style.display = 'none';
+            
+            resultDiv.classList.add('show', 'error');
+        }
+
+        function showMyPlaceLink(parcel) {
+            const myplaceLink = document.getElementById('myplaceLink');
+            const encoded = btoa(parcel);
+            myplaceLink.href = `https://myplace.cuyahogacounty.gov/${encoded}?city=OTk=&searchBy=UGFyY2Vs`;
+            myplaceLink.style.display = 'inline-block';
+        }
+
+        function copyOutput() {
+            const copyable = document.getElementById('copyable');
+            const btn = document.getElementById('copyBtn');
+
+            if (!copyable.textContent) return;
+
+            navigator.clipboard.writeText(copyable.textContent).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 1500);
+            });
+        }
+    </script>
+</body>
+</html>
